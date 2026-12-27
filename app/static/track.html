@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tomato Live – tracking demo</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+ body{font-family:system-ui,sans-serif;margin:0;display:grid;grid-template-columns:360px 1fr;height:100vh}
+ aside{padding:16px;overflow:auto;border-right:1px solid #ddd} #map{height:100%}
+ input,button{width:100%;padding:8px;margin:4px 0;box-sizing:border-box} button{background:#e23744;color:#fff;border:0;border-radius:6px}
+ .big{font-size:28px;font-weight:700;margin:8px 0} .log{font:12px monospace;white-space:pre-wrap;background:#f6f6f6;padding:8px;border-radius:6px}
+ .pill{display:inline-block;padding:2px 8px;border-radius:99px;background:#222;color:#fff;font-size:12px}
+</style></head><body>
+<aside>
+ <h3>🍅 Tomato Live tracking</h3>
+ <input id="oid" placeholder="order id"><input id="tok" placeholder="customer JWT">
+ <button onclick="go()">Track (SSE)</button>
+ <div class="big" id="eta">ETA –</div><div><span class="pill" id="st">–</span> <span id="phase"></span></div>
+ <h4>Events</h4><div class="log" id="log"></div>
+</aside><div id="map"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const q=new URLSearchParams(location.search); oid.value=q.get('order_id')||''; tok.value=q.get('token')||'';
+const map=L.map('map').setView([12.9716,77.5946],13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+let rider, es; const log=m=>{const d=document.getElementById('log'); d.textContent=new Date().toLocaleTimeString()+'  '+m+'\n'+d.textContent};
+const eta=s=>document.getElementById('eta').textContent = s==null?'ETA –':(s===0?'Delivered':'ETA '+Math.max(1,Math.round(s/60))+' min');
+function go(){ if(es) es.close();
+ es=new EventSource(`/api/orders/${oid.value}/track?token=${encodeURIComponent(tok.value)}`);
+ es.addEventListener('snapshot',e=>{const o=JSON.parse(e.data); st.textContent=o.status; eta(o.eta_seconds);
+   const r=o.tracking.restaurant; L.marker([r.lat,r.lng]).addTo(map).bindPopup('Restaurant');
+   L.circleMarker([o.delivery_location.lat,o.delivery_location.lng],{color:'green'}).addTo(map).bindPopup('You');
+   map.fitBounds([[r.lat,r.lng],[o.delivery_location.lat,o.delivery_location.lng]],{padding:[60,60]}); log('snapshot '+o.status)});
+ es.addEventListener('status',e=>{const d=JSON.parse(e.data); st.textContent=d.status||st.textContent; log(`#${d.seq} ${d.event}`)});
+ es.addEventListener('location',e=>{const d=JSON.parse(e.data); eta(d.eta_seconds); phase.textContent=d.phase;
+   if(!rider) rider=L.circleMarker([d.lat,d.lng],{color:'#e23744',radius:9}).addTo(map); else rider.setLatLng([d.lat,d.lng])});
+ es.addEventListener('rider_offline',()=>log('rider went offline'));
+ es.onerror=()=>log('stream closed / reconnecting…');
+}
+if(oid.value&&tok.value) go();
+</script></body></html>

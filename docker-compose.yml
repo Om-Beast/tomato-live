@@ -1,0 +1,15 @@
+services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/tomato
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: local-dev-secret
+      WEBHOOK_SECRET: tomato_aiopen_r2_test
+    depends_on: [db, redis]
+  db:
+    image: postgres:16
+    environment: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: tomato }
+  redis:
+    image: redis:7

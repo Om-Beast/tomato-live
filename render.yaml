@@ -1,0 +1,35 @@
+# Render Blueprint: web service (Docker) + Redis-compatible Key Value store.
+# Postgres: paste a Neon (free, doesn't expire) connection string into DATABASE_URL when prompted.
+services:
+  - type: web
+    name: tomato-live
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: tomato-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: WEBHOOK_SECRET
+        sync: false
+      - key: ENABLE_TEST_HOOKS
+        value: "true"
+      - key: LLM_PROVIDER
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: LLM_BASE_URL
+        sync: false
+  - type: keyvalue
+    name: tomato-redis
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
